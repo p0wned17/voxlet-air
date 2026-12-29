@@ -1,0 +1,16 @@
+name: Suggest an improvement
+description: Describe a workflow that could be easier.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: English and Russian are both welcome. Please keep private information out of examples.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like Voxlet Air to behave?
+    validations:
+      required: true

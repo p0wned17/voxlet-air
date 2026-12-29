@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Voxlet Air · Проверка ввода в Chrome</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui; }
+  body { max-width: 640px; padding: 6vh 24px; margin: auto; }
+  h1 { font-size: 26px; letter-spacing: -.025em; }
+  h2 { font-size: 15px; margin: 20px 0 6px; }
+  [role=textbox], textarea {
+    font: inherit; display: block; width: 100%; min-height: 78px; box-sizing: border-box;
+    padding: 12px; border: 1px solid #87909c; border-radius: 12px; overflow-wrap: anywhere;
+  }
+  :focus { outline: 3px solid #4786fe; outline-offset: 2px; }
+  output { display: block; margin-top: 16px; font-weight: 600; }
+  output[data-success=true] { color: light-dark(#00724c, #5be3be); }
+  button { padding: 7px 16px; font: inherit; border-radius: 20px; border: 1px solid #87909c; }
+  pre { font-size: 13px; white-space: pre-wrap; opacity: .8; }
+</style>
+<h1>Проверка ввода в Chrome</h1>
+<p>Выберите поле, продиктуйте фразу через Voxlet Air и сразу нажмите <b>Enter</b>.
+Затем напечатайте букву. Страница работает локально и ничего не отправляет.</p>
+<h2 id="chat-label">Как в чате</h2>
+<div role="textbox" aria-labelledby="chat-label" aria-multiline="true"
+     contenteditable="true" spellcheck="false" autofocus></div>
+<h2><label for="plain">Обычное текстовое поле</label></h2>
+<textarea id="plain" spellcheck="false" autocomplete="off"></textarea>
+<output aria-live="polite">Жду ввода</output>
+<pre></pre>
+<button type="button">Начать заново</button>
+<script>
+  const fields = document.querySelectorAll('[role=textbox], textarea');
+  const statusLine = document.querySelector('output');
+  const trace = document.querySelector('pre');
+  const log = line => {
+    trace.textContent = [line, ...trace.textContent.split('\n')].slice(0, 10).join('\n');
+  };
+  for (const field of fields) {
+    let pasteCount = 0, inputCount = 0, edits = 0, accepted = false, pasting = false;
+    field.addEventListener('focus', () => log('focus'));
+    field.addEventListener('blur', () => log('blur'));
+    field.addEventListener('paste', () => {
+      pasteCount++;
+      pasting = true;
+      setTimeout(() => { pasting = false; }, 0);
+      log('paste');
+    });
+    field.addEventListener('input', event => {
+      log(event.inputType ? 'input · ' + event.inputType : 'input');
+      // Some browser input methods omit inputType on textarea. Only count a
+      // generic input within the same paste operation, never a later keystroke.
+      if (event.inputType === 'insertFromPaste' ||
+          (pasting && (!event.inputType || event.inputType === 'insertText'))) {
+        inputCount++;
+      } else if (!accepted) {
+        edits++;
+      }
+      pasting = false;
+      if (accepted && event.inputType === 'insertText') {
+        statusLine.textContent = 'Готово. Вставка, Enter и ввод буквы работают.';
+        statusLine.dataset.success = 'true';
+      } else {
+        statusLine.textContent = 'Поле изменилось. Нажмите Enter.';
+        statusLine.dataset.success = 'false';
+      }
+    });
+    field.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const modified = event.ctrlKey || event.altKey || event.metaKey || event.shiftKey;
+      log('Enter · ' + (modified ? 'с модификатором' : 'без модификаторов') +
+          (event.isComposing ? ' · идёт композиция' : ''));
+      const text = field.value ?? field.textContent;
+      accepted = !modified && !event.isComposing && pasteCount === 1 &&
+        inputCount === 1 && edits === 0 && text.trim().length > 0;
+      statusLine.dataset.success = String(accepted);
+      statusLine.textContent = accepted ? 'Enter сработал сразу. Напечатайте букву.' :
+        'Условие не выполнено. Нужна одна вставка и Enter без ручных правок.';
+    });
+  }
+  document.querySelector('button').onclick = () => location.reload();
+</script>
+</html>
